@@ -19,3 +19,6 @@ ruff check . && ruff format --check . && mypy && python -m pytest && python -m s
 
 ## Approval needed
 New dependency, database migration, change to access rules, prompt change, deployment, deleting data.
+
+## Documentation
+Keep `docs/MRD.md`, `docs/PRD.md`, `docs/architecture.md`, and `docs/POLICYDESK_OPERATING_GUIDELINES.md` consistent with one another. Do not change documented product scope, security requirements, or access-control rules without the required approval.
