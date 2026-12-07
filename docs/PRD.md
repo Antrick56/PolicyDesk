@@ -6,15 +6,15 @@ In: cited answers from policy documents, access control by organisation and depa
 Out for version 1: single sign-on, file upload of PDF or Word, voice, chat history, mobile app, answers about individual salary or leave balance.
 
 ## Main user story
-As an employee, I ask a policy question and get a short answer with its source, so that I can act without waiting for a person.
+As an employee, I want to ask questions about company policies and receive concise answers with source references, so that I can understand the rules without waiting for a colleague or HR representative.
 
 Acceptance: Given a signed-in employee, when the answer is in a document they may read, then the reply shows the answer, the document title and the section. When it is not, the reply says so and offers a ticket.
 
 ## Functional requirements
 | ID | The system must | Priority | Proof |
 | --- | --- | --- | --- |
-| FR-01 | Let a user sign in; show one error for every failed sign-in; end sessions after 30 minutes | Must | Test |
-| FR-02 | Show a user only general documents and their department's documents (administrators: whole organisation) | Must | Test |
+| FR-01 | The system shall authenticate registered users, provide a uniform error notification whenever login attempts fail, and automatically expire user sessions exactly 30 minutes after login, regardless of user activity. | Must | Test |
+| FR-02 | The system shall enforce role-based document access, allowing employees to view general company documents and documents specific to their department, while granting administrators access to all documents across the organisation. | Must | Test |
 | FR-03 | Answer a question with citations to document and section | Must | Test |
 | FR-04 | Say "not found" without calling the model when no document is relevant | Must | Test |
 | FR-05 | Draft a ticket and create it only after the user confirms, once only | Must | Test |
