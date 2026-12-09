@@ -45,7 +45,18 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         return source.get(name, "").strip() or default
 
     def number(name: str, default: int) -> int:
-        return int(text(name, str(default)))
+        raw = text(name, str(default))
+        try:
+            return int(raw)
+        except ValueError as error:
+            raise RuntimeError(f"{name} must be an integer") from error
+
+    def decimal(name: str, default: float) -> float:
+        raw = text(name, str(default))
+        try:
+            return float(raw)
+        except ValueError as error:
+            raise RuntimeError(f"{name} must be a number") from error
 
     app_env = text("APP_ENV", defaults.env)
     secret = source.get("SECRET_KEY", "").strip()
@@ -65,11 +76,11 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         llm_api_url=text("LLM_API_URL", ""),
         embedding_provider=text("EMBEDDING_PROVIDER", defaults.embedding_provider),
         embedding_model=text("EMBEDDING_MODEL", defaults.embedding_model),
-        price_input_per_million=float(
-            text("PRICE_INPUT_PER_MILLION", str(defaults.price_input_per_million))
+        price_input_per_million=decimal(
+            "PRICE_INPUT_PER_MILLION", defaults.price_input_per_million
         ),
-        price_output_per_million=float(
-            text("PRICE_OUTPUT_PER_MILLION", str(defaults.price_output_per_million))
+        price_output_per_million=decimal(
+            "PRICE_OUTPUT_PER_MILLION", defaults.price_output_per_million
         ),
         monthly_token_budget=number("MONTHLY_TOKEN_BUDGET", defaults.monthly_token_budget),
         rate_limit_per_minute=number("RATE_LIMIT_PER_MINUTE", defaults.rate_limit_per_minute),
@@ -77,12 +88,18 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             "LOGIN_LIMIT_PER_MINUTE", defaults.login_limit_per_minute
         ),
         session_minutes=number("SESSION_MINUTES", defaults.session_minutes),
+        max_question_chars=number("MAX_QUESTION_CHARS", defaults.max_question_chars),
+        max_body_bytes=number("MAX_BODY_BYTES", defaults.max_body_bytes),
         cache_ttl_seconds=number("CACHE_TTL_SECONDS", defaults.cache_ttl_seconds),
         metrics_token=text("METRICS_TOKEN", ""),
-        offline_delay_ms=number("OFFLINE_DELAY_MS", 0),
+        offline_delay_ms=number("OFFLINE_DELAY_MS", defaults.offline_delay_ms),
     )
+    if settings.llm_provider not in {"offline", "gemini", "openai"}:
+        raise RuntimeError(f"Unknown LLM_PROVIDER: {settings.llm_provider}")
     if settings.llm_provider != "offline" and not settings.llm_api_key:
         raise RuntimeError("LLM_API_KEY is needed when LLM_PROVIDER is not 'offline'")
     if settings.llm_provider == "openai" and not settings.llm_api_url:
         raise RuntimeError("LLM_API_URL is needed when LLM_PROVIDER is 'openai'")
+    if settings.embedding_provider not in {"offline", "gemini"}:
+        raise RuntimeError(f"Unknown EMBEDDING_PROVIDER: {settings.embedding_provider}")
     return settings

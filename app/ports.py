@@ -10,12 +10,16 @@ from app.domain import Completion
 
 
 class ChatModel(Protocol):
+    """Vendor-independent text-generation port."""
+
     name: str
 
     def complete(self, system: str, user: str) -> Completion: ...
 
 
 class Embedder(Protocol):
+    """Vendor-independent text-embedding port."""
+
     name: str
     min_similarity: float
 
