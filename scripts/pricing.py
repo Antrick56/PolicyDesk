@@ -17,7 +17,9 @@ MARGIN = 0.70
 
 
 def main() -> None:
-    print(f"10,000 users, fixed cost ${FIXED_MONTH_USD:,.0f}/month, margin {MARGIN:.0%}")
+    print(
+        f"10,000 users, assumed fixed cost ${FIXED_MONTH_USD:,.0f}/month, margin {MARGIN:.0%}"
+    )
     print(f"{'scenario':28}{'model $/mo':>12}{'cost/user':>12}{'price/user':>12}")
     for name, load in SCENARIOS.items():
         model = estimate(load)["model_cost_per_month"]

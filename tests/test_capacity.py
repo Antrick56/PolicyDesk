@@ -13,6 +13,13 @@ def test_capacity_by_hand():
     assert result["input_tokens_per_day"] == 30_000_000
     assert result["output_tokens_per_day"] == 5_000_000
     assert result["model_cost_per_day"] == pytest.approx(21.5)
+    assert result["model_cost_per_month"] == pytest.approx(645.0)
+    high = estimate(Load(users=100_000))
+    assert high["questions_per_day"] == 100_000
+    assert high["model_cost_per_month"] == pytest.approx(6_450.0)
+    for bad in (Load(users=0), Load(cache_hit_share=1.5), Load(input_tokens=-1)):
+        with pytest.raises(ValueError):
+            estimate(bad)
 
 
 @pytest.mark.req("NFR-COST-02")
@@ -28,3 +35,12 @@ def test_price_gives_the_margin():
     assert unit == {"cost_per_user": 1.0, "price_per_user": 4.0}
     with pytest.raises(ValueError):
         price_per_user(1, 1, 0, 0.5)
+    for bad_args in (
+        (1, 1, -5, 0.5),
+        (1, 1, 10, 1.0),
+        (1, 1, 10, -0.1),
+        (-1, 1, 10, 0.5),
+        (1, -1, 10, 0.5),
+    ):
+        with pytest.raises(ValueError):
+            price_per_user(*bad_args)
