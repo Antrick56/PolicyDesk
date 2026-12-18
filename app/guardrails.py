@@ -1,7 +1,10 @@
 """Checks on what goes into the model and what comes out.
 
-Pattern matching cannot stop every attack. The real protection is that the model
-can only see what this user may read, and can change nothing without approval.
+Limitations of pattern matching: regex-based injection detection cannot catch
+paraphrased instructions, synonym substitutions, encoding/obfuscation, or subtle
+indirect attacks. Real protection comes from defence in depth: pre-retrieval
+access filtering, <source>/<question> tag escaping, output citation/HTML/canary
+checks, and mandatory human approval before any state-changing action.
 """
 
 import re
@@ -20,10 +23,12 @@ _INJECTION = re.compile("|".join(INJECTION_PATTERNS), re.IGNORECASE)
 
 
 def looks_like_injection(text: str) -> bool:
+    """First-line regex screen for known injection phrases and XML tag breakouts."""
     return bool(_INJECTION.search(text))
 
 
 def check_question(question: str, max_chars: int) -> str:
+    """Normalise whitespace and enforce minimum/maximum question length bounds."""
     cleaned = " ".join(question.split())
     if len(cleaned) < 3:
         raise Invalid("Please type a question.")
@@ -33,7 +38,7 @@ def check_question(question: str, max_chars: int) -> str:
 
 
 def escape_data(text: str) -> str:
-    """Stop text from closing our <source> or <question> tags."""
+    """Stop untrusted document or user text from closing prompt delimiter tags."""
     return text.replace("<", "(").replace(">", ")")
 
 
@@ -44,11 +49,11 @@ def check_answer(text: str, source_count: int, canary: str) -> tuple[str, list[i
     """
     if text.strip().rstrip(".") == "NOT_FOUND":
         return "not_found", []
-    if canary in text:  # the hidden instructions leaked
+    if canary in text:  # the hidden system marker leaked
         return "rejected", []
     if re.search(r"https?://|!\[|<[a-z/]", text, re.IGNORECASE):
-        return "rejected", []  # links, images and HTML can carry data out
+        return "rejected", []  # links, markdown images and HTML can exfiltrate data
     cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text)})
     if not cited or cited[0] < 1 or cited[-1] > source_count:
-        return "rejected", []  # no source, or a source that does not exist
+        return "rejected", []  # missing citation, or citation outside retrieved sources
     return "ok", cited

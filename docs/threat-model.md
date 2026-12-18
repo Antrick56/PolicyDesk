@@ -29,3 +29,8 @@ Assets: documents, accounts, questions, tickets, API keys, budget, audit log.
 
 ## Agent risks (OWASP Agentic Top 10)
 Most relevant: goal hijack, tool misuse, privilege abuse, memory poisoning, human trust exploitation. The agent keeps no memory between requests, acts with the signed-in user's rights and shows the exact ticket text before approval.
+
+## Design-review risks (Day 12)
+| Risk | Mechanism | Existing mitigations | Residual risk & owner action |
+| --- | --- | --- | --- |
+| Paraphrased or obfuscated prompt injection & unmasked free-text PII | `looks_like_injection` uses 6 regexes (bypassed by synonyms, extra determiners such as `"disregard all your rules"`, or spaced letters) and `mask_pii` covers only 4 patterns (`EMAIL`, `PAN`, 12-digit `ID_NUMBER`, Indian `PHONE`), missing names, addresses, passports, and multi-spaced numbers. | Pre-retrieval `tenant_id` + department filtering (`FR-02`), `<source>`/`<question>` delimiter escaping (`escape_data`), output citation/URL/HTML/canary validation (`check_answer`), 90-day purge (`NFR-PRV-02`), and human approval before ticket writes (`FR-05`). | A bypassed injection can still influence phrasing within authorised chunks, and free-text PII in questions can reach the LLM and be stored until purged; review golden cases (`NFR-AI-07`) and expand masking/UI guidance before onboarding sensitive HR workflows. |

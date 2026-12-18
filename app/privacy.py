@@ -1,4 +1,10 @@
-"""Hide personal details before text is stored or sent to a model."""
+"""Hide personal details before text is stored or sent to a model.
+
+Limitations of regex masking: this module masks only four fixed syntactic
+patterns (email addresses, PAN identifiers, 12-digit ID numbers, and Indian
++91/10-digit mobile numbers). It does not detect free-text person names,
+postal addresses, passport/bank account formats, or obfuscated/spaced numbers.
+"""
 
 import re
 
