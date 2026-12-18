@@ -15,6 +15,8 @@ def retry[T](
     sleep: Callable[[float], None] = time.sleep,
 ) -> T:
     """Try again only for temporary failures, waiting longer each time."""
+    if attempts < 1:
+        raise ValueError("attempts must be at least 1")
     for attempt in range(1, attempts + 1):
         try:
             return work()
@@ -23,7 +25,7 @@ def retry[T](
                 raise
             # Random jitter stops many clients retrying at the same instant.
             sleep(base_delay * 2 ** (attempt - 1) * random.uniform(0.5, 1.5))
-    raise ValueError("attempts must be at least 1")
+    raise AssertionError("unreachable")
 
 
 class CircuitBreaker:
@@ -35,6 +37,10 @@ class CircuitBreaker:
         reset_seconds: float = 30,
         clock: Callable[[], float] = time.monotonic,
     ):
+        if failure_threshold < 1:
+            raise ValueError("failure_threshold must be at least 1")
+        if reset_seconds < 0:
+            raise ValueError("reset_seconds must be non-negative")
         self.failure_threshold = failure_threshold
         self.reset_seconds = reset_seconds
         self.clock = clock
