@@ -12,6 +12,8 @@ CASES = [
     ("asha", "How fast must I acknowledge a severity 1 alert?", "oncall-policy"),
     ("farid", "Who approves large vendor payments?", "vendor-payments"),
     ("sunita", "When are leaver accounts disabled?", "access-runbook"),
+    ("asha", "What is the meal limit per day?", "travel-policy"),
+    ("asha", "Can staff work from home during the week?", "workplace-policy"),
 ]
 
 
@@ -25,7 +27,12 @@ def test_recall_at_3_meets_the_target(services, users):
 
 @pytest.mark.req("FR-04")
 def test_unrelated_questions_find_nothing(services, users):
-    for question in ("What is the capital of France?", "Can I bring my dog?", "??"):
+    for question in (
+        "What is the capital of France?",
+        "Can I bring my dog?",
+        "??",
+        "What is the recipe for chocolate cake?",
+    ):
         assert services.rag.find(users["asha"], question) == []
 
 

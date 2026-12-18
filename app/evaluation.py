@@ -3,7 +3,7 @@
 
 def recall_at_k(expected: list[str], results: list[list[str]], k: int) -> float:
     """Share of questions whose correct document appears in the top k."""
-    if not expected:
+    if not expected or k <= 0:
         return 0.0
     hits = sum(want in got[:k] for want, got in zip(expected, results, strict=True))
     return hits / len(expected)
@@ -33,6 +33,8 @@ def precision_recall_f1(truth: list[str], guess: list[str], label: str) -> tuple
 
 def percentile(values: list[float], percent: float) -> float:
     """Nearest-rank percentile: p95 is the value 95% of requests stay under."""
+    if not 0 <= percent <= 100:
+        raise ValueError("percent must be between 0 and 100")
     if not values:
         return 0.0
     ordered = sorted(values)

@@ -15,9 +15,13 @@ def bm25_scores(query: list[str], documents: list[list[str]]) -> list[float]:
     """Rare words count more; very long documents are scaled down."""
     if not documents:
         return []
+    if not query:
+        return [0.0] * len(documents)
     average = sum(len(d) for d in documents) / len(documents)
+    if average == 0:
+        return [0.0] * len(documents)
     found_in = Counter(word for d in documents for word in set(d))
-    scores = []
+    scores: list[float] = []
     for document in documents:
         counts = Counter(document)
         score = 0.0
@@ -51,7 +55,7 @@ def search(
 ) -> list[Hit]:
     """Return the best relevant chunks, or an empty list ('we do not know')."""
     query = tokens(question)
-    if not query or not chunks:
+    if not query or not chunks or limit <= 0:
         return []
     documents = [tokens(f"{c.doc_title} {c.section} {c.text}") for c in chunks]
     keyword = bm25_scores(query, documents)
@@ -59,15 +63,18 @@ def search(
     order = range(len(chunks))
     fused = reciprocal_rank_fusion(
         [
-            sorted((i for i in order if keyword[i] > 0), key=lambda i: -keyword[i]),
-            sorted(order, key=lambda i: -similar[i])[:20],
+            sorted((i for i in order if keyword[i] > 0), key=lambda i: (-keyword[i], i)),
+            sorted(order, key=lambda i: (-similar[i], i))[:20],
         ]
     )
+    # Relevance gate: RRF ranks candidates even for completely off-topic questions.
+    # Requiring at least `needed` shared query words (2+, or 1 for single-token queries)
+    # OR cosine similarity >= `min_similarity` prevents unrelated questions from
+    # returning irrelevant chunks instead of an honest empty ("not found") result.
     needed = min(2, len(set(query)))
-    hits = []
+    hits: list[Hit] = []
     for index in sorted(fused, key=lambda i: (-fused[i], i)):
         overlap = len(set(query) & set(documents[index]))
-        # Relevance gate: enough shared words, or clearly similar meaning.
         if overlap >= needed or similar[index] >= min_similarity:
             hits.append(Hit(chunks[index], fused[index], overlap, similar[index]))
         if len(hits) == limit:
