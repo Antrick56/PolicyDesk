@@ -64,6 +64,8 @@ def _spent(answer: Answer, reply: Completion) -> Answer:
 
 
 class RagService:
+    """Access-filtered RAG pipeline with caching, budgets, guardrails, and cost tracking."""
+
     def __init__(
         self,
         db: Database,
@@ -108,7 +110,7 @@ class RagService:
         with self.db.session() as conn:
             version = repo.corpus_version(conn, user.tenant_id)
             used = tokens_this_month(conn, user.tenant_id, self.clock())
-        # The key includes access rights, so answers never cross departments.
+        # The key includes access rights, so answers never cross departments or tenants.
         key = cache_key(
             user.tenant_id,
             user.role == "admin",

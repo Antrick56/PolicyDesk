@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import threading
 import time
 from collections import OrderedDict
@@ -10,16 +11,23 @@ from typing import Any
 
 
 def cache_key(*parts: object) -> str:
+    """Build a deterministic SHA-256 cache key without delimiter collisions."""
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
 
 
 class TTLCache:
+    """Thread-safe in-memory LRU cache with per-entry time-to-live expiration."""
+
     def __init__(
         self,
         ttl_seconds: float,
         max_items: int = 1000,
         clock: Callable[[], float] = time.monotonic,
     ):
+        if not math.isfinite(ttl_seconds) or ttl_seconds < 0:
+            raise ValueError("ttl_seconds must be finite and non-negative")
+        if max_items < 1:
+            raise ValueError("max_items must be at least 1")
         self.ttl, self.max_items, self.clock = ttl_seconds, max_items, clock
         self._items: OrderedDict[str, tuple[float, Any]] = OrderedDict()
         self._lock = threading.Lock()
