@@ -7,7 +7,7 @@ import re
 from app import repo
 from app.chunking import chunk_document
 from app.db import Database
-from app.domain import Invalid
+from app.domain import Conflict, Invalid, ProviderError
 from app.ports import Embedder
 
 SAFE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,60}$")
@@ -18,9 +18,13 @@ def parse_front_matter(raw: str) -> tuple[dict[str, str], str]:
     parts = raw.split("---", 2)
     if len(parts) != 3 or parts[0].strip():
         raise Invalid("A document must start with a --- header block.")
-    meta = {}
+    meta: dict[str, str] = {}
     for line in parts[1].strip().splitlines():
-        key, _, value = line.partition(":")
+        if not line.strip():
+            continue
+        key, sep, value = line.partition(":")
+        if not sep or not key.strip():
+            raise Invalid("Malformed front matter entry.")
         meta[key.strip()] = value.strip()
     return meta, parts[2].strip()
 
@@ -54,7 +58,29 @@ def ingest_document(
         return "unchanged"
     # Slow work (calling the embedding service) happens outside the transaction.
     vectors = embedder.embed([f"{title}. {s}. {t}" for s, t in pieces], "document")
+    if len(vectors) != len(pieces):
+        raise ProviderError(
+            "The embedding service returned an unexpected number of vectors.",
+            retryable=False,
+        )
     with db.session(write=True) as conn:
+        # Recheck under the write lock to reject stale concurrent overwrites.
+        current = conn.execute(
+            "SELECT content_hash, version FROM documents WHERE tenant_id = ? AND id = ?",
+            (tenant_id, doc_id),
+        ).fetchone()
+        if old is None:
+            if current is not None:
+                if current["content_hash"] == digest:
+                    return "unchanged"
+                raise Conflict(
+                    "Document was created concurrently; retry with the latest version."
+                )
+        elif current is None or current["version"] != old["version"]:
+            if current is not None and current["content_hash"] == digest:
+                return "unchanged"
+            raise Conflict("Document was updated concurrently; retry with the latest version.")
+        new_version = old["version"] + 1 if old else 1
         conn.execute(
             "DELETE FROM documents WHERE tenant_id = ? AND id = ?", (tenant_id, doc_id)
         )  # old chunks go with it (ON DELETE CASCADE)
@@ -65,7 +91,7 @@ def ingest_document(
                 doc_id,
                 title,
                 department,
-                old["version"] + 1 if old else 1,
+                new_version,
                 digest,
                 now,
             ),

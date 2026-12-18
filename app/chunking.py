@@ -6,7 +6,8 @@ def split_sections(markdown: str) -> list[tuple[str, str]]:
     sections: list[tuple[str, list[str]]] = [("Overview", [])]
     for line in markdown.splitlines():
         if line.startswith("## "):
-            sections.append((line[3:].strip(), []))
+            heading = line[3:].strip() or "Overview"
+            sections.append((heading, []))
         elif not line.startswith("# "):
             sections[-1][1].append(line)
     return [
@@ -18,10 +19,10 @@ def split_sections(markdown: str) -> list[tuple[str, str]]:
 
 def split_words(text: str, max_words: int = 120, overlap: int = 20) -> list[str]:
     """Cut long text into windows that share a few words at the edges."""
-    if overlap >= max_words:
-        raise ValueError("overlap must be smaller than max_words")
+    if max_words <= 0 or overlap < 0 or overlap >= max_words:
+        raise ValueError("overlap must be non-negative and smaller than max_words")
     words = text.split()
-    pieces = []
+    pieces: list[str] = []
     start = 0
     while start < len(words):
         pieces.append(" ".join(words[start : start + max_words]))
