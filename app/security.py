@@ -32,10 +32,13 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, stored: str) -> bool:
     try:
         scheme, salt_text, hash_text = stored.split("$")
-        salt, expected = base64.b64decode(salt_text), base64.b64decode(hash_text)
-    except ValueError:
+        salt = base64.b64decode(salt_text, validate=True)
+        expected = base64.b64decode(hash_text, validate=True)
+    except (ValueError, TypeError):
         return False
-    return scheme == "scrypt" and hmac.compare_digest(_scrypt(password, salt), expected)
+    if scheme != "scrypt" or len(salt) != 16 or not expected:
+        return False
+    return hmac.compare_digest(_scrypt(password, salt), expected)
 
 
 # Checked when the email is unknown, so both cases take about the same time.
@@ -80,12 +83,27 @@ def user_from_token(db: Database, token: str, secret: str) -> User:
     """The token says who you are. The database says what you may do today."""
     try:
         claims = jwt.decode(
-            token, secret, algorithms=["HS256"], options={"require": ["sub", "exp"]}
+            token,
+            secret,
+            algorithms=["HS256"],
+            options={"require": ["sub", "iat", "exp"]},
         )
     except jwt.InvalidTokenError as error:
         raise AuthError("Please sign in again.") from error
+    sub = claims.get("sub")
+    iat = claims.get("iat")
+    exp = claims.get("exp")
+    if (
+        not isinstance(sub, str)
+        or not sub.strip()
+        or isinstance(iat, bool)
+        or not isinstance(iat, (int, float))
+        or isinstance(exp, bool)
+        or not isinstance(exp, (int, float))
+    ):
+        raise AuthError("Please sign in again.")
     with db.session() as conn:
-        user = repo.get_user(conn, claims["sub"])
+        user = repo.get_user(conn, sub)
     if user is None:
         raise AuthError("Please sign in again.")
     return user
