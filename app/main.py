@@ -36,6 +36,7 @@ log = setup_logging()
 
 
 def error_response(status: int, code: str, message: str) -> JSONResponse:
+    """Return a uniform, safe JSON error envelope carrying the active request ID."""
     body = {"error": {"code": code, "message": message, "request_id": request_id_var.get()}}
     return JSONResponse(body, status_code=status)
 
@@ -49,37 +50,39 @@ class Gateway(BaseHTTPMiddleware):
         token = request_id_var.set(request_id)
         started = time.perf_counter()
         try:
-            response = self.refuse(request, app_services) or await call_next(request)
-        except Exception as error:  # never send internal details to the browser
-            log.error("unhandled", extra={"fields": {"error_type": type(error).__name__}})
-            response = error_response(500, "server_error", "Something went wrong.")
-        seconds = time.perf_counter() - started
-        # Unknown paths share one label, so metrics cannot grow without limit.
-        path = request.url.path
-        route = path if path in request.app.state.paths else "other"
-        app_services.metrics.inc(
-            "http_requests_total", route=route, status=str(response.status_code)
-        )
-        app_services.metrics.observe(seconds)
-        log.info(
-            "request",
-            extra={
-                "fields": {
-                    "method": request.method,
-                    "route": route,
-                    "status": response.status_code,
-                    "ms": round(seconds * 1000, 1),
-                }
-            },
-        )
-        response.headers.update(SECURITY_HEADERS)
-        response.headers["X-Request-ID"] = request_id
-        if path.startswith("/api/"):
-            response.headers["Cache-Control"] = "no-store"
-        if app_services.settings.is_prod:
-            response.headers["Strict-Transport-Security"] = "max-age=31536000"
-        request_id_var.reset(token)
-        return response
+            try:
+                response = self.refuse(request, app_services) or await call_next(request)
+            except Exception as error:  # never send internal details to the browser
+                log.error("unhandled", extra={"fields": {"error_type": type(error).__name__}})
+                response = error_response(500, "server_error", "Something went wrong.")
+            seconds = time.perf_counter() - started
+            # Unknown paths share one label, so metrics cannot grow without limit.
+            path = request.url.path
+            route = path if path in request.app.state.paths else "other"
+            app_services.metrics.inc(
+                "http_requests_total", route=route, status=str(response.status_code)
+            )
+            app_services.metrics.observe(seconds)
+            log.info(
+                "request",
+                extra={
+                    "fields": {
+                        "method": request.method,
+                        "route": route,
+                        "status": response.status_code,
+                        "ms": round(seconds * 1000, 1),
+                    }
+                },
+            )
+            response.headers.update(SECURITY_HEADERS)
+            response.headers["X-Request-ID"] = request_id
+            if path.startswith("/api/"):
+                response.headers["Cache-Control"] = "no-store"
+            if app_services.settings.is_prod:
+                response.headers["Strict-Transport-Security"] = "max-age=31536000"
+            return response
+        finally:
+            request_id_var.reset(token)
 
     @staticmethod
     def refuse(request: Request, app_services: Services) -> Response | None:
@@ -96,6 +99,7 @@ class Gateway(BaseHTTPMiddleware):
 
 
 async def handle_app_error(request: Request, error: Exception) -> JSONResponse:
+    """Translate domain AppError instances into safe HTTP JSON responses."""
     assert isinstance(error, AppError)
     response = error_response(error.status, error.code, error.message)
     if isinstance(error, RateLimited):
@@ -104,10 +108,18 @@ async def handle_app_error(request: Request, error: Exception) -> JSONResponse:
 
 
 def discover_routes() -> list[BaseRoute]:
+    """Deterministically collect API routes from `app.api.*` without duplicates."""
     found: list[BaseRoute] = []
+    seen: set[tuple[str, frozenset[str] | None]] = set()
     for module in sorted(pkgutil.iter_modules(app.api.__path__), key=lambda m: m.name):
         loaded = importlib.import_module(f"app.api.{module.name}")
-        found += getattr(loaded, "routes", [])
+        for route in getattr(loaded, "routes", []):
+            if isinstance(route, Route):
+                key = (route.path, frozenset(route.methods or ()))
+                if key in seen:
+                    continue
+                seen.add(key)
+            found.append(route)
     return found
 
 
