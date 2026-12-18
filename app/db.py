@@ -12,7 +12,27 @@ from pathlib import Path
 MIGRATIONS = Path(__file__).parent / "migrations"
 
 
+def _iter_statements(sql: str) -> Iterator[str]:
+    """Yield complete SQL statements while ignoring comment-only chunks."""
+    buffer: list[str] = []
+    for line in sql.splitlines(keepends=True):
+        stripped = line.strip()
+        if not buffer and (not stripped or stripped.startswith("--")):
+            continue
+        buffer.append(line)
+        candidate = "".join(buffer)
+        if sqlite3.complete_statement(candidate):
+            if candidate.strip():
+                yield candidate
+            buffer.clear()
+    remainder = "".join(buffer).strip()
+    if remainder:
+        yield remainder
+
+
 class Database:
+    """SQLite database helper managing short transactions and atomic migrations."""
+
     def __init__(self, path: str):
         self.path = path
         Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -41,7 +61,7 @@ class Database:
             conn.close()
 
     def migrate(self) -> list[str]:
-        """Apply new .sql files in name order. Safe to run many times."""
+        """Apply new .sql files atomically in name order. Safe to run many times."""
         conn = self._connect()
         applied: list[str] = []
         try:
@@ -51,10 +71,22 @@ class Database:
             for script in sorted(MIGRATIONS.glob("*.sql")):
                 if script.name in done:
                     continue
-                conn.executescript(
-                    f"BEGIN;\n{script.read_text(encoding='utf-8')}\n"
-                    f"INSERT INTO schema_version VALUES ('{script.name}');\nCOMMIT;"
-                )
+                sql = script.read_text(encoding="utf-8")
+                # Execute statement-by-statement inside an explicit transaction instead of
+                # executescript(), which issues an implicit COMMIT and breaks atomicity.
+                try:
+                    conn.execute("BEGIN IMMEDIATE")
+                    for statement in _iter_statements(sql):
+                        conn.execute(statement)
+                    conn.execute(
+                        "INSERT INTO schema_version (name) VALUES (?)",
+                        (script.name,),
+                    )
+                    conn.execute("COMMIT")
+                except BaseException:
+                    if conn.in_transaction:
+                        conn.execute("ROLLBACK")
+                    raise
                 applied.append(script.name)
             return applied
         finally:

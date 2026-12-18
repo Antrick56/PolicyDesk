@@ -54,15 +54,6 @@ def set_login_state(
     )
 
 
-def list_documents(conn: sqlite3.Connection, user: User) -> list[sqlite3.Row]:
-    clause, params = _access_filter(user)
-    return conn.execute(
-        f"SELECT d.id, d.title, d.department, d.version FROM documents d "
-        f"WHERE {clause} ORDER BY d.title",
-        params,
-    ).fetchall()
-
-
 def _access_filter(user: User) -> tuple[str, list[str]]:
     """SQL condition that limits documents to what this user may read."""
     if user.role == "admin":
@@ -70,6 +61,15 @@ def _access_filter(user: User) -> tuple[str, list[str]]:
     departments = sorted(user.readable_departments())
     marks = ",".join("?" for _ in departments)  # only question marks go into SQL
     return f"d.tenant_id = ? AND d.department IN ({marks})", [user.tenant_id, *departments]
+
+
+def list_documents(conn: sqlite3.Connection, user: User) -> list[sqlite3.Row]:
+    clause, params = _access_filter(user)
+    return conn.execute(
+        f"SELECT d.id, d.title, d.department, d.version FROM documents d "
+        f"WHERE {clause} ORDER BY d.title",
+        params,
+    ).fetchall()
 
 
 def readable_chunks(conn: sqlite3.Connection, user: User, embed_model: str) -> list[Chunk]:
@@ -104,6 +104,10 @@ def corpus_version(conn: sqlite3.Connection, tenant_id: str) -> str:
     return f"{row['n']}-{row['v']}-{row['t']}"
 
 
+def _audit_hash(*parts: object) -> str:
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
 def add_audit(
     conn: sqlite3.Connection,
     tenant_id: str,
@@ -122,10 +126,6 @@ def add_audit(
         "VALUES (?, ?, ?, ?, ?, ?, ?)",
         (tenant_id, actor_id, action, detail, now, prev, digest),
     )
-
-
-def _audit_hash(*parts: object) -> str:
-    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
 def verify_audit_chain(conn: sqlite3.Connection) -> bool:
