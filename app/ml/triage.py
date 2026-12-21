@@ -5,6 +5,7 @@ A small classic ML model: cheaper, faster and easier to test than an LLM.
 
 import csv
 import hashlib
+import hmac
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -19,17 +20,32 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from app.evaluation import precision_recall_f1
 
 MIN_MACRO_F1 = 0.75
-REVIEW_BELOW = 0.40
+REVIEW_BELOW = 0.4
 
 
 def load_rows(path: Path) -> tuple[list[str], list[str]]:
+    """Read ticket text and category rows from a UTF-8 CSV file."""
     with path.open(encoding="utf-8", newline="") as handle:
-        rows = list(csv.DictReader(handle))
-    return [r["text"] for r in rows], [r["category"] for r in rows]
+        reader = csv.DictReader(handle)
+        if not reader.fieldnames or not {"text", "category"}.issubset(reader.fieldnames):
+            raise ValueError(f"{path} must contain 'text' and 'category' columns.")
+        rows = list(reader)
+    if not rows:
+        raise ValueError(f"{path} contains no rows.")
+    texts: list[str] = []
+    labels: list[str] = []
+    for index, row in enumerate(rows, start=2):
+        text = row.get("text")
+        category = row.get("category")
+        if text is None or category is None or not text.strip() or not category.strip():
+            raise ValueError(f"{path} line {index} has missing text or category.")
+        texts.append(text)
+        labels.append(category)
+    return texts, labels
 
 
 def build_pipeline() -> Pipeline:
-    # Letter groups (3 to 5) cope with new wording better than whole words here.
+    # Character n-grams (3 to 5) cope with unseen wording better than whole words here.
     return make_pipeline(
         TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True),
         LogisticRegression(C=5, max_iter=2000),
@@ -62,7 +78,14 @@ def _score(truth: list[str], guesses: list[str]) -> dict:
 def train(data: Path, holdout: Path, out: Path, seed: int = 42) -> dict:
     """Train on generated rows. Judge on hand-written rows the model never saw."""
     texts, labels = load_rows(data)
-    # A random split of similar sentences looks great and proves little.
+    new_x, new_y = load_rows(holdout)
+    overlap = set(texts) & set(new_x)
+    if overlap:
+        raise ValueError(
+            f"Data leakage detected: {len(overlap)} holdout row(s) exist in training data."
+        )
+
+    # A random split of similar sentences looks great and is diagnostic only.
     train_x, test_x, train_y, test_y = train_test_split(
         texts, labels, test_size=0.25, random_state=seed, stratify=labels
     )
@@ -70,7 +93,6 @@ def train(data: Path, holdout: Path, out: Path, seed: int = 42) -> dict:
     random_split = _score(test_y, [str(g) for g in split_model.predict(test_x)])
 
     model = build_pipeline().fit(texts, labels)
-    new_x, new_y = load_rows(holdout)
     honest = _score(new_y, [str(g) for g in model.predict(new_x)])
     baseline = max(new_y.count(c) for c in set(new_y)) / len(new_y)
     report = {
@@ -79,6 +101,15 @@ def train(data: Path, holdout: Path, out: Path, seed: int = 42) -> dict:
         "data_sha256": hashlib.sha256(data.read_bytes()).hexdigest(),
         "holdout_sha256": hashlib.sha256(holdout.read_bytes()).hexdigest(),
         "sklearn": sklearn.__version__,
+        "model_config": {
+            "analyzer": "char_wb",
+            "ngram_range": [3, 5],
+            "sublinear_tf": True,
+            "C": 5,
+            "max_iter": 2000,
+            "min_macro_f1": MIN_MACRO_F1,
+            "review_below": REVIEW_BELOW,
+        },
         "random_split": random_split,
         "holdout": honest,
         "baseline_accuracy": round(baseline, 3),
@@ -86,20 +117,26 @@ def train(data: Path, holdout: Path, out: Path, seed: int = 42) -> dict:
     }
     if report["promoted"]:
         out.mkdir(parents=True, exist_ok=True)
-        joblib.dump(model, out / "triage.joblib")
-        report["model_sha256"] = hashlib.sha256(
-            (out / "triage.joblib").read_bytes()
-        ).hexdigest()
+        model_file = out / "triage.joblib"
+        joblib.dump(model, model_file)
+        report["model_sha256"] = hashlib.sha256(model_file.read_bytes()).hexdigest()
         (out / "model_card.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
 
 
 class Triage:
     def __init__(self, folder: Path):
-        card = json.loads((folder / "model_card.json").read_text(encoding="utf-8"))
+        card_file = folder / "model_card.json"
         file = folder / "triage.joblib"
-        # joblib files can run code when loaded: load only your own, unchanged model.
-        if hashlib.sha256(file.read_bytes()).hexdigest() != card["model_sha256"]:
+        if not card_file.exists() or not file.exists():
+            raise RuntimeError("The model file or model card is missing.")
+        card = json.loads(card_file.read_text(encoding="utf-8"))
+        expected_hash = card.get("model_sha256")
+        if not isinstance(expected_hash, str) or not expected_hash:
+            raise RuntimeError("The model card is missing a valid model_sha256 hash.")
+        # joblib files can run code when loaded: verify SHA-256 before deserializing.
+        actual_hash = hashlib.sha256(file.read_bytes()).hexdigest()
+        if not hmac.compare_digest(actual_hash, expected_hash):
             raise RuntimeError("The model file does not match its model card.")
         self.model = joblib.load(file)
 
