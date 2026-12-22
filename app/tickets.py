@@ -13,6 +13,8 @@ Classifier = Callable[[str], tuple[str, float]]
 
 
 class TicketService:
+    """Create and list tenant-scoped support tickets with idempotent writes."""
+
     def __init__(
         self, db: Database, clock: Callable[[], float], classify: Classifier | None = None
     ):
@@ -29,7 +31,7 @@ class TicketService:
         title, body = " ".join(title.split()), body.strip()
         if not 5 <= len(title) <= 80 or not 10 <= len(body) <= 1000:
             raise Invalid("Title needs 5 to 80 characters and details 10 to 1000.")
-        if not 8 <= len(key) <= 80:
+        if not 8 <= len(key) <= 80 or not key.strip():
             raise Invalid("An idempotency key of 8 to 80 characters is needed.")
         title, body = mask_pii(title)[0], mask_pii(body)[0]
         category = self.classify(f"{title}. {body}")[0] if self.classify else "needs_review"

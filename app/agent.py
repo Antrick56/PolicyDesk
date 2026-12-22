@@ -88,6 +88,8 @@ def parse_decision(text: str) -> dict | None:
 
 
 class AgentService:
+    """Bounded tool-calling agent with strict allowlists and human approval for writes."""
+
     def __init__(
         self,
         rag: RagService,
@@ -124,9 +126,9 @@ class AgentService:
                 return AgentResult("stopped", "The assistant sent an unreadable plan.", steps)
             if isinstance(decision.get("answer"), str):
                 return AgentResult("answered", decision["answer"][:1000], steps)
-            name = str(decision.get("tool"))
-            tool = TOOLS.get(name)
-            if tool is None or user.role not in tool.roles:
+            name = decision.get("tool")
+            tool = TOOLS.get(name) if isinstance(name, str) else None
+            if tool is None or not isinstance(name, str) or user.role not in tool.roles:
                 return AgentResult("stopped", "That action is not allowed.", steps)
             try:
                 args = tool.args.model_validate(decision.get("args", {}))
@@ -154,8 +156,12 @@ class AgentService:
             if claimed != 1:
                 raise NotFound("This approval is unknown, used or expired.")
             row = conn.execute(
-                "SELECT args_json FROM pending_actions WHERE token = ?", (token,)
+                "SELECT tool, args_json FROM pending_actions "
+                "WHERE token = ? AND user_id = ? AND tenant_id = ?",
+                (token, user.id, user.tenant_id),
             ).fetchone()
+            if row is None or row["tool"] != "create_ticket":
+                raise NotFound("This approval is unknown, used or expired.")
             args = TicketArgs.model_validate_json(row["args_json"])
             # Same transaction: if the ticket fails, the approval is not used up.
             return self.tickets.create_in(conn, user, args.title, args.body, token)
