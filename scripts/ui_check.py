@@ -34,7 +34,7 @@ def contrast(first: str, second: str) -> float:
 def check(web: Path) -> list[str]:
     html = (web / "index.html").read_text(encoding="utf-8")
     css = (web / "src" / "styles.css").read_text(encoding="utf-8")
-    code = "".join(p.read_text(encoding="utf-8") for p in (web / "src").glob("*.tsx"))
+    code = "".join(p.read_text(encoding="utf-8") for p in (web / "src").rglob("*.tsx"))
     problems = []
     if not re.search(r"<html[^>]+lang=", html):
         problems.append("the page does not say its language")
