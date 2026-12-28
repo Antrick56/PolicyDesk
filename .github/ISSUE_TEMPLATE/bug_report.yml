@@ -1,0 +1,46 @@
+name: Bug Report
+description: Report a defect in PolicyDesk backend, RAG pipeline, agent, ML triage, or React UI
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue! **Never paste real API keys, passwords, or private personal data.**
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear summary of the bug and observed behaviour.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Commands, endpoints, or UI actions that reproduce the issue.
+      placeholder: |
+        1. Start server with LLM_PROVIDER=offline
+        2. Sign in as ...
+        3. Call /api/...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: input
+    id: requirement
+    attributes:
+      label: Related PRD requirement (if applicable)
+      placeholder: e.g., FR-03, NFR-SEC-02
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        - OS:
+        - Python version:
+        - Provider mode (offline / gemini / openai):

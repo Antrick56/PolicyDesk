@@ -1,0 +1,10 @@
+# Default code owner for PolicyDesk
+* @Antrick56
+
+# Security, migrations, access control, and CI workflows
+/app/security.py @Antrick56
+/app/guardrails.py @Antrick56
+/app/retention.py @Antrick56
+/app/migrations/ @Antrick56
+/db/postgres/ @Antrick56
+/.github/ @Antrick56

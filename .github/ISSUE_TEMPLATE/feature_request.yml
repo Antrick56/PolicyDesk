@@ -1,0 +1,28 @@
+name: Feature Request
+description: Propose a new capability, architecture improvement, or documentation update
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Note: Changes to product scope, dependencies, migrations, access rules, or prompts require approval per `AGENTS.md`.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or user need
+      description: Describe the user workflow or operational gap this addresses.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed design
+      description: Outline API, UI, security/access-control, and testing considerations.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Note trade-offs or why simpler approaches were rejected.

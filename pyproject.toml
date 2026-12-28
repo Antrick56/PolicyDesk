@@ -1,3 +1,14 @@
+[project]
+name = "policydesk"
+version = "1.0.0"
+description = "Access-controlled enterprise policy Q&A and helpdesk platform"
+readme = "README.md"
+requires-python = ">=3.13"
+license = { file = "LICENSE" }
+
+[project.urls]
+Repository = "https://github.com/Antrick56/PolicyDesk"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
