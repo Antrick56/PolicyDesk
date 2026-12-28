@@ -88,8 +88,9 @@ export function Layout({
         </button>
 
         <div className="topbar-brand">
+          <span className="brand-mark" aria-hidden="true">P</span>
           <h1>PolicyDesk</h1>
-          <span className="topbar-org">{orgName}</span>
+          <span className="topbar-org">{orgName} workspace</span>
         </div>
 
         <form className="topbar-search" onSubmit={submitSearch} role="search">
@@ -129,7 +130,7 @@ export function Layout({
           aria-label="Portal navigation"
         >
           <nav aria-label="Pages">
-            <div className="nav-group-label">Employee Portal</div>
+            <div className="nav-group-label">Workspace</div>
             <div className="nav-list">
               {workspaceItems.map((item) => (
                 <button

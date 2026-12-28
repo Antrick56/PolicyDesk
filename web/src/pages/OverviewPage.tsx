@@ -50,19 +50,30 @@ export function OverviewPage({
 
   return (
     <>
-      <PageHeader
-        title="Employee Governance Overview"
-        subtitle={`Signed in as ${user.email} (${user.role}). Showing policy records and support items permitted for your account.`}
-        actions={
-          <button type="button" className="quiet" onClick={() => onNavigate("library")}>
-            Browse Policy Library
-          </button>
-        }
-      />
+      <div className="dashboard-welcome">
+        <div className="dashboard-welcome-copy">
+          <span className="eyebrow">YOUR POLICY WORKSPACE</span>
+          <h2>Good to see you.</h2>
+          <p>Find a policy, get a cited answer, or check in with your support team.</p>
+          <div className="dashboard-welcome-meta">
+            <span className="welcome-avatar" aria-hidden="true">{user.email.slice(0, 1).toUpperCase()}</span>
+            <span><strong>{user.email}</strong><small>{user.role} access · {user.role === "admin" ? "All departments" : ["General", ...user.departments].join(", ")}</small></span>
+          </div>
+        </div>
+        <div className="dashboard-welcome-action">
+          <span className="welcome-orbit" aria-hidden="true"><span>§</span></span>
+          <div><strong>Need a quick answer?</strong><p>Ask a question grounded in your readable policies.</p></div>
+          <button type="button" onClick={() => onNavigate("ask")}>Ask PolicyDesk <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
 
       <Problem text={error} />
 
-      <div className="grid-4">
+      <div className="dashboard-section-heading">
+        <div><span className="eyebrow">AT A GLANCE</span><h3>Your workspace</h3></div>
+        <span className="dashboard-updated"><span className="status-dot" /> Live account data</span>
+      </div>
+      <div className="grid-4 dashboard-metrics">
         <KpiCard
           label="Readable Policies"
           value={docs.length}
@@ -85,6 +96,10 @@ export function OverviewPage({
         />
       </div>
 
+      <div className="dashboard-section-heading quick-heading">
+        <div><span className="eyebrow">POLICY ASSISTANT</span><h3>What can we help you find?</h3></div>
+        <button type="button" className="text-action" onClick={() => onNavigate("ask")}>Open full assistant <span aria-hidden="true">→</span></button>
+      </div>
       <AskWorkspace
         inputId="overview-question"
         onAskRecorded={onAskRecorded}
@@ -92,7 +107,7 @@ export function OverviewPage({
       />
 
       <div className="grid-2">
-        <section>
+        <section className="dashboard-panel">
           <div className="row-between" style={{ marginBottom: "0.6rem" }}>
             <h3>Readable Policy Catalogue</h3>
             <button type="button" className="quiet sm" onClick={() => onNavigate("library")}>
@@ -135,7 +150,7 @@ export function OverviewPage({
           )}
         </section>
 
-        <section>
+        <section className="dashboard-panel">
           <div className="row-between" style={{ marginBottom: "0.6rem" }}>
             <h3>Recent Helpdesk Requests</h3>
             <button type="button" className="quiet sm" onClick={() => onNavigate("help")}>
