@@ -15,6 +15,7 @@ log = logging.getLogger("policydesk.worker")
 
 
 def handle(services: Services, job: Job) -> None:
+    """Dispatch a single background job by kind."""
     if job.kind != "ingest":
         raise ValueError(f"unknown job kind: {job.kind}")
     ingest_document(
@@ -31,13 +32,13 @@ def handle(services: Services, job: Job) -> None:
 
 
 def run_once(services: Services, queue: JobQueue) -> bool:
-    """Do one job if there is one."""
+    """Claim and run at most one job; return True if a job was processed."""
     job = queue.claim()
     if job is None:
         return False
     try:
         handle(services, job)
-    except Exception as error:  # one bad job must not stop the worker
+    except Exception as error:  # keep the worker alive across individual bad jobs
         status = queue.fail(job.id, type(error).__name__)
         log.warning("job failed", extra={"fields": {"job": job.id, "status": status}})
     else:
@@ -47,6 +48,7 @@ def run_once(services: Services, queue: JobQueue) -> bool:
 
 
 def main() -> None:
+    """Poll the queue until interrupted."""
     load_dotenv()
     setup_logging()
     services = build_services(load_settings())

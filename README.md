@@ -248,17 +248,19 @@ python -m scripts.purge --days 90  # Erase masked question text older than 90 da
 python -m scripts.capacity         # Workload & Little's Law concurrency estimate
 python -m scripts.pricing          # Unit economics & 70% gross margin pricing scenarios
 python -m scripts.bench_retrieval  # Benchmark linear search latency at 100 / 1,000 / 10,000 chunks
-python -m scripts.lab check 19     # Run a specific daily lab test suite (days 4, 6..19)
+python -m scripts.load_test        # Concurrent HTTP load test against a running server
+python -m scripts.lab check 20     # Run a specific daily lab test suite (days 4, 6..20)
 ```
 
 ### Observed Verification Snapshot (`offline` mode)
 
 - **`pytest`:** `136 passed` (`tests/`)
-- **`ruff` & `mypy`:** `All checks passed!`, `115 files already formatted`, `0` mypy issues across `59` source files
-- **`scripts.evaluate`:** `RELEASE GATE: PASS` (`50` golden cases, `1.0` status/citation/fact/hostile-block accuracy, `0` access leaks, `17.3 ms` p95)
+- **`ruff` & `mypy`:** `All checks passed!`, `120 files already formatted`, `0` mypy issues across `59` source files
+- **`scripts.evaluate`:** `RELEASE GATE: PASS` (`50` golden cases, `1.0` status/citation/fact/hostile-block accuracy, `0` access leaks, `16.4 ms` p95)
 - **`scripts.trace_matrix`:** `57` PRD requirements (`50` verified by automated tests, `7` by benchmark/load test/review/drill/pipeline; `0` missing)
 - **Triage Model (`var/model/model_card.json`):** `0.775` accuracy and `0.771` macro F1 on `40` hand-written holdout tickets (gate `>= 0.75`)
 - **Backup Drill (`scripts.backup`):** `integrity_ok: True`, `audit_chain_intact: True` in `0.015 s`
+- **Load Test (`scripts.load_test`, `OFFLINE_DELAY_MS=800`, 300 reqs):** `40.1 req/s` ceiling (`p95 2557 ms` unique, `p95 2516 ms` warm cache at concurrency `100`)
 
 ---
 

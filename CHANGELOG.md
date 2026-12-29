@@ -1,10 +1,15 @@
 # Changelog
 
-All notable engineering milestones in **PolicyDesk 1.0** follow the project build log (Days 1–19).
+All notable engineering milestones in **PolicyDesk 1.0** follow the project build log (Days 1–20).
 
 ---
 
 ## [1.0.0] — PolicyDesk 1.0 Build Milestones
+
+### Day 20 — Scalability, Background Jobs & Load Testing
+- Rebuilt `app/jobs.py` (`JobQueue` deduplication, atomic `BEGIN IMMEDIATE` `claim()`, exponential retry backoff, dead-lettering, and `300 s` stale job recovery) and `app/worker.py`.
+- Executed `scripts/load_test.py` (`300` requests, `OFFLINE_DELAY_MS=800`) across concurrencies `10`, `40`, and `100` (`40.1 req/s` thread-pool ceiling, `p95 2557 ms` unique, `p95 2516 ms` warm cache) and documented results and scaling/consistency drills in `docs/day20-scalability-and-performance.md`.
+- Updated `docs/checklist.md` (`Scale`) with verified Day 20 load-test and retrieval-benchmark results.
 
 ### Day 19 — Privacy Rights, Retention & Launch Readiness (`50cc2d6`)
 - Rebuilt `app/retention.py` for tenant-scoped data export (`FR-12`), user erasure preserving monthly token totals (`FR-13`), and 90-day masked question purging (`NFR-PRV-02`).
