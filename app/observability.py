@@ -15,23 +15,27 @@ BUCKETS = (0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0)
 
 
 class JsonFormatter(logging.Formatter):
-    """One JSON object per line, so tools can search the logs."""
+    """One JSON object per line, so log pipelines can filter by request_id."""
 
     def format(self, record: logging.LogRecord) -> str:
-        entry = {
+        entry: dict[str, object] = {
             "time": round(time.time(), 3),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
             "request_id": request_id_var.get(),
         }
-        entry.update(getattr(record, "fields", {}))
+        fields = getattr(record, "fields", None)
+        if isinstance(fields, dict):
+            entry.update(fields)
         if record.exc_info:
-            entry["error_type"] = record.exc_info[0].__name__ if record.exc_info[0] else ""
+            exc_type = record.exc_info[0]
+            entry["error_type"] = exc_type.__name__ if exc_type else ""
         return json.dumps(entry)
 
 
 def setup_logging(level: str = "INFO") -> logging.Logger:
+    """Configure structured stdout JSON logging once for `policydesk`."""
     logger = logging.getLogger("policydesk")
     if not logger.handlers:
         handler = logging.StreamHandler(sys.stdout)
@@ -43,7 +47,7 @@ def setup_logging(level: str = "INFO") -> logging.Logger:
 
 
 class Metrics:
-    """Counters and a latency histogram in the Prometheus text format."""
+    """Thread-safe Prometheus counters and request latency histogram."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -54,25 +58,29 @@ class Metrics:
         self.recent: deque[float] = deque(maxlen=1000)
 
     def inc(self, name: str, amount: float = 1, **labels: str) -> None:
+        """Increment a named counter with sorted label pairs."""
         with self._lock:
             self.counters[(name, tuple(sorted(labels.items())))] += amount
 
     def observe(self, seconds: float) -> None:
+        """Record one latency sample in the histogram and rolling window."""
         with self._lock:
             self.count += 1
             self.total += seconds
             self.recent.append(seconds)
-            for i, limit in enumerate(BUCKETS):
+            for idx, limit in enumerate(BUCKETS):
                 if seconds <= limit:
-                    self.buckets[i] += 1
+                    self.buckets[idx] += 1
 
     def p95_ms(self) -> float:
+        """Return 95th percentile latency in milliseconds across recent samples."""
         with self._lock:
             return percentile(list(self.recent), 95) * 1000
 
     def render(self) -> str:
+        """Render counters and histogram buckets in Prometheus text exposition format."""
         with self._lock:
-            lines = []
+            lines: list[str] = []
             for (name, labels), value in sorted(self.counters.items()):
                 text = ",".join(f'{k}="{v}"' for k, v in labels)
                 lines.append(f"{name}{{{text}}} {value:g}" if text else f"{name} {value:g}")

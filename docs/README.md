@@ -66,3 +66,4 @@ Central index of product specifications, architecture decisions, security review
 - [Day 13 — RAG Pipeline, 7-Part Cache Key & Token Budgets](day13-rag-cache-and-budget.md)
 - [Day 14 — Secure Web API, Gateway Middleware & Token-Bucket Rate Limiting](day14-secure-web-api.md)
 - [Day 20 — Scalability, Background Jobs & Load Testing](day20-scalability-and-performance.md)
+- [Day 21 — Monitoring, Observability & AI Quality Gate](day21-monitoring-and-ai-quality.md)

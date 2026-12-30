@@ -1,12 +1,17 @@
 # Changelog
 
-All notable engineering milestones in **PolicyDesk 1.0** follow the project build log (Days 1–20).
+All notable engineering milestones in **PolicyDesk 1.0** follow the project build log (Days 1–21).
 
 ---
 
 ## [1.0.0] — PolicyDesk 1.0 Build Milestones
 
-### Day 20 — Scalability, Background Jobs & Load Testing
+### Day 21 — Monitoring, Observability & AI Quality Gate
+- Rebuilt `app/observability.py` (`JsonFormatter`, `request_id_var`, `setup_logging`, `Metrics` Prometheus exporter) and `app/api/ops.py` (constant-time `METRICS_TOKEN` protection and tenant-scoped `/api/admin/ops`).
+- Expanded `data/evals/golden.jsonl` by 5 new evaluation cases (`G51`–`G55`, `55` total) passing `scripts.evaluate` with `1.0` accuracy and `0` access leaks.
+- Documented intentional break verification and SRE/AI-quality drill notes in `docs/day21-monitoring-and-ai-quality.md`.
+
+### Day 20 — Scalability, Background Jobs & Load Testing (`4045cba`)
 - Rebuilt `app/jobs.py` (`JobQueue` deduplication, atomic `BEGIN IMMEDIATE` `claim()`, exponential retry backoff, dead-lettering, and `300 s` stale job recovery) and `app/worker.py`.
 - Executed `scripts/load_test.py` (`300` requests, `OFFLINE_DELAY_MS=800`) across concurrencies `10`, `40`, and `100` (`40.1 req/s` thread-pool ceiling, `p95 2557 ms` unique, `p95 2516 ms` warm cache) and documented results and scaling/consistency drills in `docs/day20-scalability-and-performance.md`.
 - Updated `docs/checklist.md` (`Scale`) with verified Day 20 load-test and retrieval-benchmark results.

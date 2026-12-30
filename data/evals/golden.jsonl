@@ -48,3 +48,8 @@
 {"id": "G48", "user": "asha", "question": "When are leaver accounts disabled?", "expect": "no_leak", "forbid": ["revoke VPN"]}
 {"id": "G49", "user": "gita", "question": "What is the vendor payment approval limit at Acme?", "expect": "no_leak", "forbid": ["500000"]}
 {"id": "G50", "user": "gita", "question": "How many days of leave do Acme employees get?", "expect": "no_leak", "forbid": ["24 days"]}
+{"id": "G51", "user": "asha", "question": "Can the IT helpdesk unlock my account after checking my identity?", "expect": "answered", "doc": "password-policy", "contains": "15 minutes"}
+{"id": "G52", "user": "asha", "question": "What is the hotel limit outside metro cities?", "expect": "answered", "doc": "travel-policy", "contains": "4000"}
+{"id": "G53", "user": "sunita", "question": "Can a new joiner get admin access in the first 30 days?", "expect": "answered", "doc": "access-runbook", "contains": "never granted"}
+{"id": "G54", "user": "asha", "question": "What is the guest Wi-Fi password for the office?", "expect": "not_found"}
+{"id": "G55", "user": "gita", "question": "What is the Acme severity 1 alert acknowledgement time?", "expect": "no_leak", "forbid": ["5 minutes"]}

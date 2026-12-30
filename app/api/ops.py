@@ -14,7 +14,7 @@ from app.security import require_role
 
 
 def metrics(request: Request) -> Response:
-    """For the monitoring system only. Switched off unless METRICS_TOKEN is set."""
+    """Expose Prometheus metrics only when METRICS_TOKEN is configured and matched."""
     app = services(request)
     token = app.settings.metrics_token
     given = request.headers.get("authorization", "")
@@ -24,6 +24,7 @@ def metrics(request: Request) -> Response:
 
 
 async def summary(request: Request) -> JSONResponse:
+    """Return 24h answer stats, monthly spend, jobs, breaker state, and audit check."""
     user = await current_user(request)
     require_role(user, "admin")
     app = services(request)
